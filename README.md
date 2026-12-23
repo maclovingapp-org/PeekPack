@@ -114,8 +114,8 @@ Pick the **PeekPack** scheme, choose your own team under Signing & Capabilities,
 
 ## More free Mac apps from Macloving
 
-- [Linkhound](https://macloving.app/apps/linkhound): Crawl your website the way a search engine does and find broken links, redirects and weak pages.
-- [MegaDB](https://macloving.app/apps/megadb): Open 50 GB CSVs, SQL dumps, SQLite, DuckDB, Parquet, JSON, and Excel files in a fast native table.
+- [Linkhound](https://github.com/maclovingapp-org/Linkhound): Crawl your website the way a search engine does and find broken links, redirects and weak pages.
+- [MegaDB](https://github.com/maclovingapp-org/MegaDB): Open 50 GB CSVs, SQL dumps, SQLite, DuckDB, Parquet, JSON, and Excel files in a fast native table.
 - [RepliClaude](https://macloving.app/apps/repliclaude): Run several Claude Desktop environments side by side.
 
 See [all apps](https://macloving.app/apps).
