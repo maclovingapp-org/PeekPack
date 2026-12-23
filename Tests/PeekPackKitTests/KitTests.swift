@@ -258,6 +258,24 @@ final class RenderingTests: XCTestCase {
         }
     }
 
+    /// A table opens with its first row below the column titles, also after Quick Look shrinks the preview.
+    func testTableOpensWithItsFirstRowBelowTheHeader() async throws {
+        let controller = PreviewViewController()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 560), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+        window.contentViewController = controller
+        await controller.load(fixtures.appendingPathComponent("tables/sample.csv"), settings: PeekSettings())
+        for height in [560.0, 90.0] {
+            window.setContentSize(NSSize(width: 820, height: height))
+            controller.view.layoutSubtreeIfNeeded()
+            let table = try XCTUnwrap(Self.find(NSTableView.self, in: controller.view))
+            let header = try XCTUnwrap(table.headerView)
+            let firstRow = table.convert(table.rect(ofRow: 0), to: nil)
+            let titles = header.convert(header.bounds, to: nil)
+            XCTAssertGreaterThan(titles.height, 0)
+            XCTAssertLessThanOrEqual(firstRow.maxY, titles.minY + 0.5, "the header covers the first row at height \(height)")
+        }
+    }
+
     static func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
         if let match = view as? T { return match }
         for sub in view.subviews { if let found = find(type, in: sub) { return found } }

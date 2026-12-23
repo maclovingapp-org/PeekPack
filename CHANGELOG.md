@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-12-23
+
+- The first row of a table is no longer hidden under the column titles when a preview opens.
+
 ## 1.0.0 — 2026-11-14
 
 - First release of PeekPack.

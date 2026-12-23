@@ -113,8 +113,10 @@ final class PreviewScrollView: NSScrollView {
     }
 
     private func keepTop() {
-        guard !hasBeenScrolled, contentView.bounds.origin.y != 0 else { return }
-        contentView.scroll(to: NSPoint(x: contentView.bounds.origin.x, y: 0))
+        // A table's column titles cover the top of the clip view, so its first row starts below that inset.
+        let top = -contentView.contentInsets.top
+        guard !hasBeenScrolled, contentView.bounds.origin.y != top else { return }
+        contentView.scroll(to: NSPoint(x: contentView.bounds.origin.x, y: top))
         reflectScrolledClipView(contentView)
     }
 }
