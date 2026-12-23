@@ -1,0 +1,24 @@
+# Press configuration
+title = "Specimen press"
+version = 1
+ratio = 1.618
+enabled = true
+started = 2026-11-13T09:30:00Z
+
+[paper]
+stock = "cream"
+gsm = 120
+sizes = ["A4", "A5", 'Letter']
+
+[paper.margins]
+top = 18
+bottom = 24
+
+[[faces]]
+name = "Red Hat Text"
+weights = [400, 500, 700]
+
+[[faces]]
+name = "Red Hat Mono"
+weights = [400, 700]
+inline = { variable = true, axes = 1 }

@@ -1,0 +1,6 @@
+Face,Category,Weights,Released,Licence,Notes
+Red Hat Text,Sans,"400, 500, 700",2019-05-01,OFL,Body text
+Red Hat Display,Sans,"500, 700, 900",2019-05-01,OFL,Titles and headings
+Red Hat Mono,Monospace,"400, 500, 700",2021-03-15,OFL,"Code, tables and logs"
+Garamond,Serif,400,1530-01-01,Public domain,"An ""old"" face"
+Univers,Sans,"300, 400, 700",1957-01-01,Commercial,

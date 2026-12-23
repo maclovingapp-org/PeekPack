@@ -1,0 +1,8 @@
+2026-11-13 09:30:01.120 INFO  press[412]: Started press North (2 colours)
+2026-11-13 09:30:01.388 DEBUG press[412]: Loaded 3 sheets from /tmp/sheets
+2026-11-13 09:30:02.004 WARN  press[412]: Paper stock is low (12 sheets left)
+2026-11-13 09:30:04.761 ERROR press[412]: Sheet "South" failed: ink density out of range
+2026-11-13 09:30:04.762 INFO  press[412]: Retrying sheet "South" with density 0.92
+Nov 13 09:31:10 north-press kernel[0]: notice: fan speed raised
+[2026-11-13T09:32:00Z] FATAL press stopped: paper jam in tray 2
+2026-11-13 09:32:05.000 INFO  press[413]: Restarted

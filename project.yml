@@ -1,0 +1,332 @@
+# PeekPack: the Xcode project is generated from this file with `xcodegen`; the generated
+# PeekPack.xcodeproj is committed because the Macloving release pipeline builds it.
+# Info.plists come from script/generate-types.py (one list of Quick Look types).
+name: PeekPack
+options:
+  bundleIdPrefix: com.macloving.peekpack
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  defaultConfig: Debug
+configFiles:
+  Debug: Config/Version.xcconfig
+  Release: Config/Version.xcconfig
+packages:
+  PeekPackCore:
+    path: Packages/PeekPackCore
+  # The shared Macloving kit (About window, updates, onboarding), version 0.6.0.
+  # Referenced by path: the GitHub copy is private and this Mac's command-line git can't reach it.
+  MaclovingKit:
+    url: https://github.com/maclovingapp-org/macloving-kit
+    from: 1.0.0
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: "Apple Development"
+    GENERATE_INFOPLIST_FILE: NO
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+    CLANG_ENABLE_MODULES: YES
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+targets:
+  PeekPackKit:
+    type: framework
+    platform: macOS
+    sources:
+      - path: PeekPackKit
+        excludes: ["Resources/**"]
+      - path: PeekPackKit/Resources/Fonts
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: PeekPackCore
+        product: PeekPackCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.kit
+        PRODUCT_NAME: PeekPackKit
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        INSTALL_PATH: "@rpath"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @loader_path/Frameworks"
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_ALLOWED: YES
+  PeekPack:
+    type: application
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: App
+        excludes: ["Info.plist", "PeekPack.entitlements", "Resources/Samples/**"]
+      - path: App/Resources/Samples
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: PeekPackKit
+        embed: true
+      - target: PreviewCode
+        embed: true
+        codeSign: true
+      - target: PreviewMarkdown
+        embed: true
+        codeSign: true
+      - target: PreviewData
+        embed: true
+        codeSign: true
+      - target: PreviewTables
+        embed: true
+        codeSign: true
+      - target: PreviewArchives
+        embed: true
+        codeSign: true
+      - target: PreviewText
+        embed: true
+        codeSign: true
+      - target: Thumbnails
+        embed: true
+        codeSign: true
+      - package: MaclovingKit
+        product: MaclovingKit
+      - package: MaclovingKit
+        product: MaclovingOnboarding
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack
+        PRODUCT_NAME: PeekPack
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/PeekPack.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+  PreviewCode:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/PreviewCode
+        excludes: ["Info.plist", "PreviewCode.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.PreviewCode
+        PRODUCT_NAME: PreviewCode
+        INFOPLIST_FILE: Extensions/PreviewCode/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/PreviewCode/PreviewCode.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  PreviewMarkdown:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/PreviewMarkdown
+        excludes: ["Info.plist", "PreviewMarkdown.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.PreviewMarkdown
+        PRODUCT_NAME: PreviewMarkdown
+        INFOPLIST_FILE: Extensions/PreviewMarkdown/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/PreviewMarkdown/PreviewMarkdown.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  PreviewData:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/PreviewData
+        excludes: ["Info.plist", "PreviewData.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.PreviewData
+        PRODUCT_NAME: PreviewData
+        INFOPLIST_FILE: Extensions/PreviewData/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/PreviewData/PreviewData.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  PreviewTables:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/PreviewTables
+        excludes: ["Info.plist", "PreviewTables.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.PreviewTables
+        PRODUCT_NAME: PreviewTables
+        INFOPLIST_FILE: Extensions/PreviewTables/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/PreviewTables/PreviewTables.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  PreviewArchives:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/PreviewArchives
+        excludes: ["Info.plist", "PreviewArchives.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.PreviewArchives
+        PRODUCT_NAME: PreviewArchives
+        INFOPLIST_FILE: Extensions/PreviewArchives/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/PreviewArchives/PreviewArchives.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  PreviewText:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/PreviewText
+        excludes: ["Info.plist", "PreviewText.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.PreviewText
+        PRODUCT_NAME: PreviewText
+        INFOPLIST_FILE: Extensions/PreviewText/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/PreviewText/PreviewText.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  Thumbnails:
+    type: app-extension
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.Mac:
+          enabled: "1"
+        com.apple.Sandbox:
+          enabled: "1"
+    platform: macOS
+    sources:
+      - path: Extensions/Thumbnails
+        excludes: ["Info.plist", "Thumbnails.entitlements"]
+    dependencies:
+      - target: PeekPackKit
+        embed: false
+      - sdk: QuickLookThumbnailing.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.Thumbnails
+        PRODUCT_NAME: Thumbnails
+        INFOPLIST_FILE: Extensions/Thumbnails/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Extensions/Thumbnails/Thumbnails.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+  PeekPackKitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/PeekPackKitTests
+    dependencies:
+      - target: PeekPackKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.peekpack.kittests
+        GENERATE_INFOPLIST_FILE: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @loader_path/../Frameworks"
+schemes:
+  PeekPack:
+    build:
+      targets:
+        PeekPack: all
+        PeekPackKitTests: [test]
+      # Sparkle and the Swift back-deployment libraries ship Universal. Runs after Xcode has
+      # embedded and signed everything (also for archives).
+      postActions:
+        - name: Thin embedded frameworks to arm64
+          script: '"$SRCROOT/script/thin-frameworks.sh"'
+          settingsTarget: PeekPack
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PeekPackKitTests
+    profile:
+      config: Release
+    archive:
+      config: Release

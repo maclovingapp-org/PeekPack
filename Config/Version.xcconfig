@@ -1,0 +1,12 @@
+// PeekPack version and update settings.
+
+// User-visible version (CFBundleShortVersionString). Set for each release.
+MARKETING_VERSION = 1.0.0
+// Build number (CFBundleVersion). Release builds get theirs from Macloving; never shown anywhere.
+CURRENT_PROJECT_VERSION = 1
+
+// Sparkle's EdDSA public key for PeekPack. Empty until the website session sets up the first
+// release (generate_keys --account peekpack); MaclovingKit sets the feed from the slug.
+// After setting it, run script/generate-types.py: it adds SUPublicEDKey to App/Info.plist only when
+// this value is set (an empty key makes Sparkle show an error at every launch).
+PEEKPACK_SPARKLE_PUBLIC_KEY = cFj2T73MIDzfMOciYgeddGWMH4IL8VWPOf5ihvbi6xg=

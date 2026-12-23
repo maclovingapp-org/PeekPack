@@ -1,0 +1,19 @@
+# Press settings
+press:
+  name: North
+  colours: 2
+  duplex: true
+  stock: &stock
+    weight: 120
+    finish: uncoated
+sheets:
+  - face: Red Hat Text
+    sizes: [9, 12, 18]
+  - face: Red Hat Mono
+    stock: *stock
+notes: |
+  Proof every sheet.
+  Keep the red to one word per card.
+released: 2026-11-13
+ratio: 1.618
+empty: null

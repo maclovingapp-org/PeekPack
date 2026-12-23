@@ -1,0 +1,10 @@
+diff --git a/sheet.txt b/sheet.txt
+index 3b18e51..a5c1c7a 100644
+--- a/sheet.txt
++++ b/sheet.txt
+@@ -1,4 +1,4 @@
+ Red Hat Text
+-Sphinx of black quartz
++Sphinx of black quartz, judge my vow
+ Red Hat Mono
+ Red Hat Display

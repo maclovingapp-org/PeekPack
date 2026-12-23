@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Fixtures/Large/
+/.swiftpm/
+Packages/PeekPackCore/.swiftpm/
+graphify-out/
+__pycache__/

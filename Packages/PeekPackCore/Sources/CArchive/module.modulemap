@@ -1,0 +1,5 @@
+module CArchive [system] {
+    header "peekpack_archive.h"
+    link "archive"
+    export *
+}

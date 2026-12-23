@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0 — 2026-11-14
+
+- First release of PeekPack.
+- Code in colour.
+- Markdown set as a page.
+- Data as a tree: JSON, JSON Lines, YAML, TOML, XML and property lists as a tree or as text.
+
+## Unreleased (1.0.0)
+
+- Quick Look previews for source code in about 70 languages, with colour themes, line numbers and wrapping.
+- Markdown rendered with tables, task lists, code blocks and local images, with a Source view.
+- JSON, YAML, TOML, XML and property lists as a tree with a text view; errors are shown with their line.
+- CSV and TSV as tables with a frozen header; archives listed without unpacking; subtitles, logs and notebooks.
+- Finder thumbnails, and an app to choose the theme, font and size, turn types off, and proof any file.

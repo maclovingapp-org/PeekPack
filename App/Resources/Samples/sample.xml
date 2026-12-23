@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A specimen catalogue -->
+<catalogue xmlns="https://example.com/specimen" edition="1">
+  <face name="Red Hat Text" category="sans">
+    <weight value="400">Regular</weight>
+    <weight value="700">Bold</weight>
+    <sample><![CDATA[Sphinx of black quartz & judge]]></sample>
+  </face>
+  <face name="Red Hat Mono" category="mono">
+    <weight value="400">Regular</weight>
+  </face>
+  <note>Printed on cream stock.</note>
+</catalogue>

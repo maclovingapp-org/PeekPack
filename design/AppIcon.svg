@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- PeekPack icon: a pack of specimen cards on cream stock, the front one set with type,
+       and a red space bar. Original artwork for PeekPack (Macloving, 2026). -->
+  <defs>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185" ry="185"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="#F2ECDF"/>
+    <!-- rule lines of the stock -->
+    <g stroke="#E3DACA" stroke-width="4">
+      <line x1="100" y1="232" x2="924" y2="232"/>
+      <line x1="100" y1="792" x2="924" y2="792"/>
+    </g>
+    <!-- back cards -->
+    <g transform="rotate(-11 512 520)">
+      <rect x="292" y="250" width="440" height="520" rx="18" fill="#E7DFCD" stroke="#1A1916" stroke-width="14"/>
+    </g>
+    <g transform="rotate(-5 512 520)">
+      <rect x="292" y="250" width="440" height="520" rx="18" fill="#F6F1E6" stroke="#1A1916" stroke-width="14"/>
+    </g>
+    <!-- front card -->
+    <rect x="292" y="250" width="440" height="520" rx="18" fill="#FBF8F1" stroke="#1A1916" stroke-width="14"/>
+    <!-- set type: lines of code -->
+    <g stroke-linecap="square" stroke-width="26">
+      <line x1="352" y1="332" x2="440" y2="332" stroke="#B8301B"/>
+      <line x1="492" y1="332" x2="628" y2="332" stroke="#1A1916"/>
+      <line x1="402" y1="398" x2="548" y2="398" stroke="#1A1916"/>
+      <line x1="600" y1="398" x2="668" y2="398" stroke="#8B8475"/>
+      <line x1="402" y1="464" x2="500" y2="464" stroke="#B8301B"/>
+      <line x1="552" y1="464" x2="640" y2="464" stroke="#1A1916"/>
+      <line x1="352" y1="530" x2="412" y2="530" stroke="#1A1916"/>
+    </g>
+    <!-- the space bar -->
+    <rect x="232" y="640" width="560" height="132" rx="26" fill="#B8301B" stroke="#1A1916" stroke-width="14"/>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+/* Specimen sheet styles */
+:root {
+  --paper: #f4eee2;
+  --ink: #1b1a17;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #171511; }
+}
+
+.card > h2,
+.card .label {
+  font-weight: 700;
+  margin: 0 0 12px;
+  letter-spacing: 0.02em !important;
+  color: rgb(210, 52, 31);
+}

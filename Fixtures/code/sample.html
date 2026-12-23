@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Specimen</title>
+  <style>
+    body { font: 16px/1.5 "Red Hat Text", sans-serif; color: #1b1a17; }
+    .card { padding: 24px; border: 1px solid #d3cbb8; }
+  </style>
+</head>
+<body>
+  <!-- One card per face -->
+  <section class="card" data-face="text">
+    <h1>Red Hat Text</h1>
+    <p>Sphinx of black quartz, judge my vow &amp; more.</p>
+  </section>
+  <script>
+    document.querySelectorAll(".card").forEach((el) => el.classList.add("ready"));
+  </script>
+</body>
+</html>
