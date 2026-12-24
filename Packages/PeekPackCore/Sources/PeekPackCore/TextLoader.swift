@@ -185,3 +185,8 @@ public enum ByteCount {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 }
+
+extension String {
+    /// The first line without its line break, whichever kind that is ("\r\n" is one Character).
+    public var firstLineOfText: Substring { prefix { !$0.isNewline } }
+}

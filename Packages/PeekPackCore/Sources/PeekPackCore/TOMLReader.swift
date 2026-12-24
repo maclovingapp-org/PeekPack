@@ -47,6 +47,8 @@ public enum TOMLReader {
         var line = 1
         let root = Builder(.table)
         var current: Builder
+        var nodes = 0
+        var depth = 0
 
         init(chars: [Unicode.Scalar]) {
             self.chars = chars
@@ -166,6 +168,8 @@ public enum TOMLReader {
                     parts.append(s)
                 }
                 skipWhitespace()
+                guard parts.count < ReadingLimits.maxDepth else { throw failure("A key has more than \(ReadingLimits.maxDepth) parts") }
+                try countNode()
                 if peek == "." { i += 1; continue }
                 return parts
             }
@@ -177,6 +181,9 @@ public enum TOMLReader {
             guard peek == "=" else { throw failure("Expected “=” after the key “\(path.joined(separator: "."))”") }
             i += 1
             skipWhitespace()
+            // Each part of a dotted key is a level of its own.
+            depth += path.count - 1
+            defer { depth -= path.count - 1 }
             let value = try self.value()
             var target = table
             for name in path.dropLast() {
@@ -195,8 +202,19 @@ public enum TOMLReader {
             target.set(last, value)
         }
 
+        /// Counts a value towards the limit.
+        mutating func countNode() throws {
+            nodes += 1
+            if nodes > ReadingLimits.maxNodes { throw ReadingLimits.tooManyValues }
+        }
+
         mutating func value() throws -> Builder {
             guard let c = peek else { throw failure("Expected a value") }
+            try countNode()
+            // Arrays and inline tables call back here for what is inside them.
+            guard depth < ReadingLimits.maxDepth else { throw failure("Nested more than \(ReadingLimits.maxDepth) levels deep") }
+            depth += 1
+            defer { depth -= 1 }
             switch c {
             case "\"":
                 if lookahead("\"\"\"") { return Builder(.scalar(.string, try multilineBasicString())) }
@@ -235,9 +253,12 @@ public enum TOMLReader {
         }
 
         func lookahead(_ s: String) -> Bool {
-            let u = Array(s.unicodeScalars)
-            guard i + u.count <= chars.count else { return false }
-            return Array(chars[i..<i + u.count]) == u
+            var k = i
+            for scalar in s.unicodeScalars {
+                guard k < chars.count, chars[k] == scalar else { return false }
+                k += 1
+            }
+            return true
         }
 
         mutating func expectWord(_ word: String) throws {
@@ -309,7 +330,7 @@ public enum TOMLReader {
                 if lookahead("\"\"\"") {
                     i += 3
                     // Up to two extra quotes belong to the string.
-                    while peek == "\"" && s.count < Int.max { s += "\""; i += 1 }
+                    for _ in 0..<2 where peek == "\"" { s += "\""; i += 1 }
                     return s
                 }
                 if peek == "\\" {
@@ -335,7 +356,7 @@ public enum TOMLReader {
             while peek != nil {
                 if lookahead("'''") {
                     i += 3
-                    while peek == "'" { s += "'"; i += 1 }
+                    for _ in 0..<2 where peek == "'" { s += "'"; i += 1 }
                     return s
                 }
                 s.unicodeScalars.append(peek!)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 — 2026-12-24
+
+- Damaged or malicious files no longer crash or freeze a preview.
+- Archives that would take very long to read stop after a few seconds and show what was found.
+- Minified code opens about three times faster.
+- JSON Lines files from Windows show every line.
+- Very large trees and tables tell you when only part of them is shown.
+
 ## 1.0.1 — 2026-12-23
 
 - The first row of a table is no longer hidden under the column titles when a preview opens.

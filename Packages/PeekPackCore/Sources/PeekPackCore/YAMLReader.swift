@@ -1,3 +1,4 @@
+import CYaml
 import Foundation
 import Yams
 
@@ -5,6 +6,53 @@ import Yams
 /// Several documents in one file (separated by ---) become an array of documents.
 public enum YAMLReader {
     public static func parse(_ text: String) throws -> DataNode {
+        // Aliases repeat what they point at, so nine short lines can stand for a billion values.
+        // Yams expands them all; count first.
+        guard expandedSize(of: text) <= ReadingLimits.maxNodes else { throw ReadingLimits.tooManyValues }
+        // Yams calls itself for each level, up to LibYAML's thousand.
+        return try ReadingLimits.withLargeStack { Result { try read(text) } }.get()
+    }
+
+    /// How many values the text stands for once its aliases are replaced, up to `Int.max`. A syntax
+    /// error ends the count; Yams then reports it.
+    static func expandedSize(of text: String) -> Int {
+        var parser = yaml_parser_t()
+        guard yaml_parser_initialize(&parser) == 1 else { return 0 }
+        defer { yaml_parser_delete(&parser) }
+        yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING)
+        var text = text
+        return text.withUTF8 { bytes in
+            yaml_parser_set_input_string(&parser, bytes.baseAddress, bytes.count)
+            var sizes: [String: Int] = [:]
+            var open: [(anchor: String?, size: Int)] = []
+            var total = 0
+            func name(_ pointer: UnsafeMutablePointer<yaml_char_t>?) -> String? { pointer.map { String(cString: $0) } }
+            func add(_ size: Int, anchor: String?) {
+                if let anchor { sizes[anchor] = size }
+                let current = open.last?.size ?? total
+                let (sum, overflow) = current.addingReportingOverflow(size)
+                if open.isEmpty { total = overflow ? .max : sum } else { open[open.count - 1].size = overflow ? .max : sum }
+            }
+            while true {
+                var event = yaml_event_t()
+                guard yaml_parser_parse(&parser, &event) == 1 else { break }
+                defer { yaml_event_delete(&event) }
+                switch event.type {
+                case YAML_STREAM_END_EVENT: return total
+                case YAML_SCALAR_EVENT: add(1, anchor: name(event.data.scalar.anchor))
+                case YAML_ALIAS_EVENT: add(name(event.data.alias.anchor).flatMap { sizes[$0] } ?? 1, anchor: nil)
+                case YAML_SEQUENCE_START_EVENT: open.append((name(event.data.sequence_start.anchor), 1))
+                case YAML_MAPPING_START_EVENT: open.append((name(event.data.mapping_start.anchor), 1))
+                case YAML_SEQUENCE_END_EVENT, YAML_MAPPING_END_EVENT:
+                    if let closed = open.popLast() { add(closed.size, anchor: closed.anchor) }
+                default: break
+                }
+            }
+            return open.reduce(total) { $0.addingReportingOverflow($1.size).overflow ? .max : $0 + $1.size }
+        }
+    }
+
+    private static func read(_ text: String) throws -> DataNode {
         var documents: [Node] = []
         do {
             // The parser is driven directly: the lazy sequence form stops quietly at an error.
@@ -28,7 +76,7 @@ public enum YAMLReader {
     }
 
     static func convert(_ node: Node, key: String?, depth: Int) -> DataNode {
-        guard depth < 160 else { return DataNode(key: key, kind: .string, value: "…") }
+        guard depth < ReadingLimits.maxDepth else { return DataNode(key: key, kind: .string, value: "…") }
         switch node {
         case let .scalar(scalar):
             let tag = node.tag.description

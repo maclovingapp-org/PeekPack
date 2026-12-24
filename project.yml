@@ -15,8 +15,7 @@ configFiles:
 packages:
   PeekPackCore:
     path: Packages/PeekPackCore
-  # The shared Macloving kit (About window, updates, onboarding), version 0.6.0.
-  # Referenced by path: the GitHub copy is private and this Mac's command-line git can't reach it.
+  # The shared Macloving kit (About window, updates, onboarding). 0.8.2 brings Sparkle 2.11.1.
   MaclovingKit:
     url: https://github.com/maclovingapp-org/macloving-kit
     from: 1.0.0

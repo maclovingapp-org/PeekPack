@@ -46,11 +46,14 @@ public struct ParseFailure: Error, Sendable, Equatable {
     public var message: String
     public var line: Int?
     public var column: Int?
+    /// The document isn't broken; it is larger than PeekPack shows as a tree.
+    public var isLimit: Bool
 
-    public init(message: String, line: Int? = nil, column: Int? = nil) {
+    public init(message: String, line: Int? = nil, column: Int? = nil, isLimit: Bool = false) {
         self.message = message
         self.line = line
         self.column = column
+        self.isLimit = isLimit
     }
 
     public var description: String {
@@ -69,6 +72,11 @@ public enum DataFormat: String, Sendable {
 public enum DataDocument {
     /// Parses text in the format the file's type and name suggest.
     public static func parse(_ text: String, type: SpecimenType, fileName: String) -> Result<(DataNode, DataFormat), ParseFailure> {
+        // The readers call themselves for each level of nesting.
+        ReadingLimits.withLargeStack { read(text, type: type, fileName: fileName) }
+    }
+
+    private static func read(_ text: String, type: SpecimenType, fileName: String) -> Result<(DataNode, DataFormat), ParseFailure> {
         let ext = (fileName as NSString).pathExtension.lowercased()
         do {
             switch type {

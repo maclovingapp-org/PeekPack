@@ -10,7 +10,9 @@ public enum XMLTreeReader {
         parser.shouldProcessNamespaces = false
         parser.shouldReportNamespacePrefixes = false
         parser.delegate = builder
-        if !parser.parse() {
+        let isWellFormed = parser.parse()
+        if let limit = builder.limit { throw limit }
+        if !isWellFormed {
             let error = parser.parserError as NSError?
             let reason = builder.failureReason ?? error?.localizedDescription ?? "The XML is not well formed"
             throw ParseFailure(message: reason, line: parser.lineNumber, column: parser.columnNumber)
@@ -31,8 +33,23 @@ public enum XMLTreeReader {
         var stack: [Element] = []
         var root: DataNode?
         var failureReason: String?
+        var limit: ParseFailure?
+        var nodes = 0
+
+        /// Stops reading a document that is nested too deeply or holds too many values.
+        private func checkLimits(_ parser: XMLParser, adding count: Int) {
+            nodes += count
+            if nodes > ReadingLimits.maxNodes {
+                limit = ReadingLimits.tooManyValues
+            } else if stack.count >= ReadingLimits.maxDepth {
+                limit = ParseFailure(message: "It is nested more than \(ReadingLimits.maxDepth) levels deep, too many for a tree.", isLimit: true)
+            }
+            if limit != nil { parser.abortParsing() }
+        }
 
         func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+            guard limit == nil else { return }
+            checkLimits(parser, adding: 1 + attributeDict.count)
             let element = Element(name: elementName)
             // XMLParser gives attributes unordered; sort them so the tree is stable.
             for name in attributeDict.keys.sorted() {

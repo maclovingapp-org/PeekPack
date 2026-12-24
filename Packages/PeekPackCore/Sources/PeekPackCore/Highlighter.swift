@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// What a run of source text is. Themes give each kind a colour (or none).
 public enum TokenKind: UInt8, Sendable, CaseIterable {
@@ -49,6 +50,7 @@ public enum Highlighter {
 
     public static func tokens(units: [UInt16], language: Language) -> [Token] {
         var scanner = Scanner(units: units, language: language)
+        scanner.tokens.reserveCapacity(units.count / 6)
         switch language.mode {
         case .plain: return []
         case .generic: scanner.scanGeneric(from: 0, to: units.count)
@@ -97,10 +99,9 @@ private let SEMI: UInt16 = 59
 private let COMMA: UInt16 = 44
 private let PLUS: UInt16 = 43
 
-private struct Scanner {
-    let units: [UInt16]
-    let language: Language
-    var tokens: [Token] = []
+/// A language's rules in the form the scanner uses. Made once per language: a page with thousands
+/// of short scripts, or a notebook with thousands of cells, starts a scan for each.
+private final class LanguageTables: Sendable {
     let lineCommentUnits: [[UInt16]]
     let blockCommentUnits: [([UInt16], [UInt16])]
     let stringUnits: [(open: [UInt16], close: [UInt16], escape: UInt16?, multiline: Bool)]
@@ -123,25 +124,16 @@ private struct Scanner {
         return h
     }
 
-    /// What the word table says a word is, without making a String.
-    func lookup(_ start: Int, _ end: Int) -> TokenKind? {
-        let slice = units[start..<end]
-        guard let bucket = wordTable[Scanner.hash(slice, fold: language.caseInsensitive)] else { return nil }
-        for entry in bucket where entry.units.count == end - start {
-            var same = true
-            for k in 0..<entry.units.count {
-                var a = slice[start + k]
-                if language.caseInsensitive && a >= 65 && a <= 90 { a += 32 }
-                if a != entry.units[k] { same = false; break }
-            }
-            if same { return entry.kind }
-        }
-        return nil
+    private static let made = Mutex<[String: LanguageTables]>([:])
+
+    static func tables(for language: Language) -> LanguageTables {
+        if let known = made.withLock({ $0[language.id] }) { return known }
+        let tables = LanguageTables(language)
+        made.withLock { $0[language.id] = tables }
+        return tables
     }
 
-    init(units: [UInt16], language: Language) {
-        self.units = units
-        self.language = language
+    private init(_ language: Language) {
         lineCommentUnits = language.lineComments.map { Array($0.utf16) }
         blockCommentUnits = language.blockComments.map { (Array($0.open.utf16), Array($0.close.utf16)) }
         stringUnits = language.strings.map { rule in
@@ -153,7 +145,7 @@ private struct Scanner {
         for (words, kind) in [(language.builtins, TokenKind.function), (language.types, .type), (language.literals, .constant), (language.keywords, .keyword)] {
             for word in words {
                 let units = Array(word.utf16)
-                let hash = Scanner.hash(units[...], fold: language.caseInsensitive)
+                let hash = LanguageTables.hash(units[...], fold: language.caseInsensitive)
                 var bucket = table[hash, default: []]
                 bucket.removeAll { $0.units == units }
                 bucket.append(WordEntry(units: units, kind: kind))
@@ -162,7 +154,46 @@ private struct Scanner {
         }
         wordTable = table
         variablePrefixes = Set(language.variablePrefixes.compactMap { $0.utf16.first })
-        tokens.reserveCapacity(units.count / 6)
+    }
+}
+
+private struct Scanner {
+    let units: [UInt16]
+    let language: Language
+    var tokens: [Token] = []
+    let lineCommentUnits: [[UInt16]]
+    let blockCommentUnits: [([UInt16], [UInt16])]
+    let stringUnits: [(open: [UInt16], close: [UInt16], escape: UInt16?, multiline: Bool)]
+    let extras: Set<UInt16>
+    let variablePrefixes: Set<UInt16>
+    let wordTable: [UInt64: [LanguageTables.WordEntry]]
+
+    init(units: [UInt16], language: Language) {
+        self.units = units
+        self.language = language
+        let tables = LanguageTables.tables(for: language)
+        lineCommentUnits = tables.lineCommentUnits
+        blockCommentUnits = tables.blockCommentUnits
+        stringUnits = tables.stringUnits
+        extras = tables.extras
+        variablePrefixes = tables.variablePrefixes
+        wordTable = tables.wordTable
+    }
+
+    /// What the word table says a word is, without making a String.
+    func lookup(_ start: Int, _ end: Int) -> TokenKind? {
+        let slice = units[start..<end]
+        guard let bucket = wordTable[LanguageTables.hash(slice, fold: language.caseInsensitive)] else { return nil }
+        for entry in bucket where entry.units.count == end - start {
+            var same = true
+            for k in 0..<entry.units.count {
+                var a = slice[start + k]
+                if language.caseInsensitive && a >= 65 && a <= 90 { a += 32 }
+                if a != entry.units[k] { same = false; break }
+            }
+            if same { return entry.kind }
+        }
+        return nil
     }
 
     mutating func emit(_ start: Int, _ end: Int, _ kind: TokenKind) {
@@ -229,6 +260,8 @@ private struct Scanner {
     }
 
     func numberEnd(from i: Int, limit: Int) -> Int {
+        // A minus sign can be the last character of a file.
+        guard i < limit else { return limit }
         var j = i
         if units[j] == 48, j + 1 < limit, [120, 88, 98, 66, 111, 79].contains(units[j + 1]) {
             j += 2
@@ -683,6 +716,7 @@ private struct Scanner {
                 if j < end && (s.units[j] == DOT || s.units[j] == 41) { s.emit(i, j + 1, .keyword); i = j + 1 }
             }
             // Inline code, emphasis and links.
+            var closing = i // the next "]", looked up again only once it is passed
             while i < end {
                 let u = s.units[i]
                 if u == 96 {
@@ -700,8 +734,9 @@ private struct Scanner {
                     }
                 }
                 if u == LBRACKET {
-                    var j = i + 1
-                    while j < end && s.units[j] != RBRACKET { j += 1 }
+                    closing = max(closing, i + 1)
+                    while closing < end && s.units[closing] != RBRACKET { closing += 1 }
+                    let j = closing
                     if j + 1 < end && s.units[j + 1] == LPAREN {
                         var k = j + 2
                         while k < end && s.units[k] != 41 { k += 1 }

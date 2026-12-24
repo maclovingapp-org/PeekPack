@@ -43,6 +43,8 @@ public enum NotebookRenderer {
         for (index, cell) in notebook.cells.enumerated() {
             if index > 0 { out.append(spacer(10)) }
             switch cell.kind {
+            case .markdown where MarkdownDepth.isTooDeep(cell.source):
+                out.append(codeBlock(cell.source, language: Language.plain, style: style, background: style.theme.paper, border: style.theme.rule))
             case .markdown:
                 out.append(markdown.render(cell.source).text)
                 out.append(NSAttributedString(string: "\n"))
@@ -130,7 +132,7 @@ public enum NotebookRenderer {
             out.append(label(count.map { "Out [\($0)]" } ?? "Out", style: style, colour: style.theme.muted))
             out.append(NSAttributedString(string: trimmed(text) + "\n", attributes: a))
         case let .image(data, _):
-            guard let image = NSImage(data: data), image.size.width > 0 else { return }
+            guard let image = PreviewImage.load(data) else { return }
             let attachment = NSTextAttachment()
             attachment.image = image
             let scale = min(1, 560 / image.size.width)

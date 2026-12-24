@@ -51,23 +51,29 @@ public enum PlistReader {
         } catch {
             throw ParseFailure(message: "This property list can't be read: \((error as NSError).localizedDescription)")
         }
-        return convert(object, key: nil, depth: 0)
+        return try convertWithinLimits(object)
     }
 
-    static func convert(_ object: Any, key: String?, depth: Int) -> DataNode {
-        guard depth < 160 else { return DataNode(key: key, kind: .string, value: "…") }
+    /// Objects in a binary property list can be shared, so a small file can stand for billions of values.
+    static func convertWithinLimits(_ object: Any) throws -> DataNode {
+        try convert(object, key: nil, depth: 0, budget: NodeBudget())
+    }
+
+    private static func convert(_ object: Any, key: String?, depth: Int, budget: NodeBudget) throws -> DataNode {
+        guard depth < ReadingLimits.maxDepth else { return DataNode(key: key, kind: .string, value: "…") }
+        try budget.take()
         switch object {
         case let dict as [String: Any]:
-            return DataNode(key: key, kind: .object, children: dict.keys.sorted().map { convert(dict[$0]!, key: $0, depth: depth + 1) })
+            return DataNode(key: key, kind: .object, children: try dict.keys.sorted().map { try convert(dict[$0]!, key: $0, depth: depth + 1, budget: budget) })
         case let array as [Any]:
-            return DataNode(key: key, kind: .array, children: array.enumerated().map { convert($1, key: "\($0)", depth: depth + 1) })
+            return DataNode(key: key, kind: .array, children: try array.enumerated().map { try convert($1, key: "\($0)", depth: depth + 1, budget: budget) })
         case let string as String:
             return DataNode(key: key, kind: .string, value: string)
         case let number as NSNumber:
             if CFGetTypeID(number) == CFBooleanGetTypeID() { return DataNode(key: key, kind: .bool, value: number.boolValue ? "true" : "false") }
             return DataNode(key: key, kind: .number, value: number.stringValue)
         case let date as Date:
-            return DataNode(key: key, kind: .date, value: ISO8601DateFormatter().string(from: date))
+            return DataNode(key: key, kind: .date, value: date.formatted(.iso8601))
         case let data as Data:
             return DataNode(key: key, kind: .data, value: ByteCount.string(Int64(data.count)))
         default:
@@ -75,10 +81,28 @@ public enum PlistReader {
         }
     }
 
-    /// A binary plist as readable XML text, for the raw view.
-    public static func xmlText(fromBinary data: Data) -> String? {
+    /// A binary plist as readable XML text, for the raw view. Only for one that `parse` accepted: a
+    /// value the file stores once is written out everywhere it is used, so the text is limited too.
+    public static func xmlText(fromBinary data: Data, maxBytes: Int = 16 << 20) -> String? {
         guard let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              textBytes(object, limit: maxBytes) <= maxBytes,
               let xml = try? PropertyListSerialization.data(fromPropertyList: object, format: .xml, options: 0) else { return nil }
         return String(decoding: xml, as: UTF8.self)
+    }
+
+    /// Roughly how long the object is written out, counting stops after `limit`.
+    private static func textBytes(_ object: Any, limit: Int, depth: Int = 0) -> Int {
+        guard depth < 512 else { return limit + 1 }
+        var total = 16 + depth
+        switch object {
+        case let dict as [String: Any]:
+            for (key, value) in dict where total <= limit { total += key.utf8.count + 16 + textBytes(value, limit: limit - total, depth: depth + 1) }
+        case let array as [Any]:
+            for value in array where total <= limit { total += textBytes(value, limit: limit - total, depth: depth + 1) }
+        case let string as String: total += string.utf8.count
+        case let data as Data: total += data.count * 4 / 3
+        default: break
+        }
+        return total
     }
 }

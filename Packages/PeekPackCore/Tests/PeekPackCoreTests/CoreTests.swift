@@ -165,9 +165,11 @@ struct HighlighterTests {
         } else {
             text = String(repeating: try fixtureText("code/sample.swift"), count: 1_000_000 / 800)
         }
-        let clock = ContinuousClock()
         var count = 0
-        let elapsed = clock.measure { count = Highlighter.tokens(for: text, language: Language.named("swift")!).count }
+        // Processor time, so other work on the Mac doesn't fail this.
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        count = Highlighter.tokens(for: text, language: Language.named("swift")!).count
+        let elapsed = Duration.nanoseconds(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start)
         #expect(count > 10_000)
         // The debug build is slower than release; this guards against anything quadratic.
         #expect(elapsed < .seconds(2))

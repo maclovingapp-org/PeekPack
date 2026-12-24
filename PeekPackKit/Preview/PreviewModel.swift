@@ -59,8 +59,15 @@ public enum PreviewLoader {
     /// Structured files up to this size get a tree; larger ones show their text only.
     public static let treeLimit = 6 * 1024 * 1024
     public static let notebookLimit = 24 * 1024 * 1024
+    /// Subtitles set as a list; the source view has them all.
+    public static let cueLimit = 20_000
 
     public static func load(_ url: URL, settings: PeekSettings, typeOverride: SpecimenType? = nil, ignoreDisabled: Bool = false) -> PreviewModel {
+        // Readers and renderers call themselves for each level of nesting in a file.
+        ReadingLimits.withLargeStack { prepare(url, settings: settings, typeOverride: typeOverride, ignoreDisabled: ignoreDisabled) }
+    }
+
+    private static func prepare(_ url: URL, settings: PeekSettings, typeOverride: SpecimenType?, ignoreDisabled: Bool) -> PreviewModel {
         let style = RenderStyle(settings: settings)
         let name = url.lastPathComponent
         let type = typeOverride ?? Detection.type(forFileName: name)
@@ -91,7 +98,8 @@ public enum PreviewLoader {
     static func lineCount(_ text: String) -> Int {
         var count = 1
         for u in text.utf8 where u == 10 { count += 1 }
-        if text.hasSuffix("\n") { count -= 1 }
+        // By byte: "\r\n" is one Character, which isn't "\n".
+        if text.utf8.last == 10 { count -= 1 }
         return max(count, text.isEmpty ? 0 : 1)
     }
 
@@ -130,7 +138,7 @@ public enum PreviewLoader {
         case .failure(.unreadable(let reason)): return unreadable(url, type: type, reason: reason, style: style)
         case .failure(.empty): return unreadable(url, type: type, reason: "The file is empty.", style: style)
         case .success(let loaded):
-            let firstLine = loaded.text.prefix { $0 != "\n" }
+            let firstLine = loaded.text.firstLineOfText
             let language = type == .log ? Language.plain : Detection.language(forFileName: url.lastPathComponent, firstLine: firstLine)
             let tokens = type == .log ? LogReader.tokens(for: loaded.text) : Highlighter.tokens(for: loaded.text, language: language)
             let text = CodeRenderer.attributed(loaded.text, tokens: tokens, style: style)
@@ -148,6 +156,13 @@ public enum PreviewLoader {
         switch loadText(url, limit: codeLimit) {
         case .failure(.binary): return binary(url, type: .markdown, style: style)
         case .failure(let error): return unreadable(url, type: .markdown, reason: "\(error)", style: style)
+        case .success(let loaded) where MarkdownDepth.isTooDeep(loaded.text):
+            let source = CodeRenderer.attributed(loaded.text, language: Language.named("markdown")!, style: style)
+            let lines = lineCount(loaded.text)
+            return PreviewModel(url: url, type: .markdown, modes: [Mode(title: "Source", body: .code(source, lineCount: lines))],
+                                facts: ["Markdown", "\(lines.formatted()) lines"],
+                                notice: [truncationNotice(loaded), "Its lists or quotes are nested too deeply to set as a page, so this is its source."].compactMap { $0 }.joined(separator: " "),
+                                style: style)
         case .success(let loaded):
             let rendered = MarkdownRenderer(style: style, baseURL: url.deletingLastPathComponent()).render(loaded.text)
             let source = CodeRenderer.attributed(loaded.text, language: Language.named("markdown")!, style: style)
@@ -171,14 +186,23 @@ public enum PreviewLoader {
     static func data(_ url: URL, type: SpecimenType, style: RenderStyle) -> PreviewModel {
         // Binary property lists are read as data, then shown as XML text.
         if type == .propertyList, let head = try? TextLoader.readPrefix(url, limit: 8).0, head.starts(with: Array("bplist".utf8)) {
-            let data = (try? Data(contentsOf: url)) ?? Data()
-            let facts = ["Property list", "Binary", sizeFact(Int64(data.count))]
+            let (data, total) = (try? TextLoader.readPrefix(url, limit: treeLimit * 4)) ?? (Data(), 0)
+            let facts = ["Property list", "Binary", sizeFact(total)]
+            // A binary property list can't be read in part.
+            if Int64(data.count) < total {
+                return PreviewModel(url: url, type: type, modes: [Mode(title: "Text", body: .message(
+                    title: "This property list is too large to preview", detail: "PeekPack reads binary property lists up to \(ByteCount.string(Int64(treeLimit * 4)))."))],
+                    facts: facts, style: style)
+            }
             do {
                 let tree = try PlistReader.parse(data)
                 let xml = PlistReader.xmlText(fromBinary: data) ?? ""
                 let text = CodeRenderer.attributed(xml, language: Language.named("xml")!, style: style)
                 return PreviewModel(url: url, type: type, modes: [Mode(title: "Tree", body: .tree(tree)), Mode(title: "Text", body: .code(text, lineCount: lineCount(xml)))],
                                     initialMode: style.settings.dataOpensAsText ? 1 : 0, facts: facts + ["\(tree.nodeCount.formatted()) values"], style: style)
+            } catch let failure as ParseFailure where failure.isLimit {
+                return PreviewModel(url: url, type: type, modes: [Mode(title: "Text", body: .message(
+                    title: "This property list is too large to preview", detail: failure.message))], facts: facts, style: style)
             } catch {
                 return binary(url, type: type, style: style)
             }
@@ -204,7 +228,7 @@ public enum PreviewLoader {
             case let .success((tree, format)):
                 // Minified JSON is shown tidied in the text view.
                 var raw = loaded.text
-                if format == .json, lineCount(raw) < 3, raw.utf8.count > 200 { raw = JSONWriter.format(tree) }
+                if format == .json, lineCount(raw) < 3, raw.utf8.count > 200 { raw = JSONWriter.format(tree, limit: treeLimit * 2) ?? raw }
                 let text = CodeRenderer.attributed(raw, language: language, style: style)
                 facts.insert("\(tree.nodeCount.formatted()) values", at: 1)
                 if format == .jsonLines { facts[0] = "JSON Lines" }
@@ -214,7 +238,8 @@ public enum PreviewLoader {
                 let text = NSMutableAttributedString(attributedString: CodeRenderer.attributed(loaded.text, language: language, style: style))
                 markErrorLine(failure.line, in: text, style: style)
                 return PreviewModel(url: url, type: type, modes: [Mode(title: "Text", body: .code(text, lineCount: lineCount(loaded.text)))],
-                                    facts: facts, notice: "This \(type.title) has an error. \(failure.description)", noticeIsProblem: true, style: style)
+                                    facts: facts, notice: failure.isLimit ? "Shown as text. " + failure.message : "This \(type.title) has an error. \(failure.description)",
+                                    noticeIsProblem: !failure.isLimit, style: style)
             }
         }
     }
@@ -246,7 +271,10 @@ public enum PreviewLoader {
             table.indexMore(rows: 2000)
             var facts = [type == .tsv ? "TSV" : "CSV", "\(table.columnCount) columns", table.delimiterName, table.encoding.rawValue, sizeFact(table.totalBytes)]
             if table.isComplete { facts.insert("\(table.rowCount.formatted()) rows", at: 1) }
-            let notice = table.isTruncated ? "Very large file: PeekPack shows the first \(CSVTable.maxRows.formatted()) rows." : nil
+            var notes: [String] = []
+            if table.isTruncated { notes.append("Very large file: PeekPack shows the first \(CSVTable.maxRows.formatted()) rows.") }
+            if table.columnCount > CSVTable.maxColumns { notes.append("PeekPack shows the first \(CSVTable.maxColumns.formatted()) columns.") }
+            let notice = notes.isEmpty ? nil : notes.joined(separator: " ")
             if table.columnCount <= 1 && table.rowCount == 0 && table.header.first?.isEmpty != false {
                 return PreviewModel(url: url, type: type, modes: [Mode(title: "Empty", body: .message(title: "This table is empty", detail: "It has no rows."))], facts: facts, style: style)
             }
@@ -272,7 +300,8 @@ public enum PreviewLoader {
         }
         let files = listing.fileCount
         facts.append("\(files.formatted()) \(files == 1 ? "file" : "files")")
-        facts.append("\(ByteCount.string(listing.totalSize)) unpacked")
+        // A size that takes too long to work out isn't given.
+        if listing.entries.contains(where: { $0.size != nil }) || files == 0 { facts.append("\(ByteCount.string(listing.totalSize)) unpacked") }
         facts.append("\(ByteCount.string(listing.archiveBytes)) packed")
         var notes: [String] = []
         if listing.isEncrypted { notes.append("Encrypted: the files can’t be opened without the password, but their names are listed.") }
@@ -301,9 +330,10 @@ public enum PreviewLoader {
                 return PreviewModel(url: url, type: .subtitles, modes: [Mode(title: "Source", body: .code(source, lineCount: lines))], facts: facts,
                                     notice: "No cues were found, so the file is shown as text.", noticeIsProblem: true, style: style)
             }
+            let cut = cues.count > cueLimit ? "The list shows the first \(cueLimit.formatted()) cues." : nil
             return PreviewModel(url: url, type: .subtitles,
-                                modes: [Mode(title: "Cues", body: .rich(SubtitleRenderer.attributed(cues, style: style))), Mode(title: "Source", body: .code(source, lineCount: lines))],
-                                facts: facts, notice: truncationNotice(loaded), style: style)
+                                modes: [Mode(title: "Cues", body: .rich(SubtitleRenderer.attributed(Array(cues.prefix(cueLimit)), style: style))), Mode(title: "Source", body: .code(source, lineCount: lines))],
+                                facts: facts, notice: [truncationNotice(loaded), cut].compactMap { $0 }.joined(separator: " ").nilIfEmpty, style: style)
         }
     }
 
@@ -312,8 +342,11 @@ public enum PreviewLoader {
         case .failure(.binary): return binary(url, type: .notebook, style: style)
         case .failure(let error): return unreadable(url, type: .notebook, reason: "\(error)", style: style)
         case .success(let loaded):
-            let source = CodeRenderer.attributed(loaded.text, language: Language.named("json")!, style: style)
-            let lines = lineCount(loaded.text)
+            // Saved pictures make notebooks long; their JSON is coloured up to the size any text is.
+            let shown = loaded.text.utf8.count > codeLimit ? String(decoding: Data(loaded.text.utf8.prefix(codeLimit)), as: UTF8.self) : loaded.text
+            let source = CodeRenderer.attributed(shown, language: Language.named("json")!, style: style)
+            let lines = lineCount(shown)
+            let cut = shown.utf8.count < loaded.text.utf8.count ? " The JSON view shows the first \(ByteCount.string(Int64(codeLimit)))." : ""
             do {
                 let book = try Notebook.parse(Data(loaded.text.utf8))
                 let codeCells = book.cells.filter { $0.kind == .code }.count
@@ -321,7 +354,7 @@ public enum PreviewLoader {
                 return PreviewModel(url: url, type: .notebook,
                                     modes: [Mode(title: "Cells", body: .rich(NotebookRenderer.attributed(book, style: style, baseURL: url.deletingLastPathComponent()))),
                                             Mode(title: "JSON", body: .code(source, lineCount: lines))],
-                                    facts: facts, notice: "Saved outputs only. PeekPack never runs a notebook.", style: style)
+                                    facts: facts, notice: "Saved outputs only. PeekPack never runs a notebook." + cut, style: style)
             } catch let failure as ParseFailure {
                 return PreviewModel(url: url, type: .notebook, modes: [Mode(title: "JSON", body: .code(source, lineCount: lines))],
                                     facts: ["Notebook", ByteCount.string(loaded.totalBytes)], notice: "This notebook can’t be read. \(failure.description)", noticeIsProblem: true, style: style)
@@ -331,4 +364,8 @@ public enum PreviewLoader {
             }
         }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

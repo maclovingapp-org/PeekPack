@@ -21,7 +21,7 @@ public enum SubtitleReader {
         var cues: [SubtitleCue] = []
         for block in normalized.components(separatedBy: "\n\n") {
             var lines = block.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-            while let first = lines.first, first.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeFirst() }
+            lines = Array(lines.drop { $0.trimmingCharacters(in: .whitespaces).isEmpty })
             guard !lines.isEmpty else { continue }
             if lines[0].hasPrefix("WEBVTT") || lines[0].hasPrefix("NOTE") || lines[0].hasPrefix("STYLE") || lines[0].hasPrefix("REGION") { continue }
             guard let timingIndex = lines.prefix(2).firstIndex(where: { $0.contains("-->") || isSBVTiming($0) }) else { continue }
@@ -58,10 +58,11 @@ public enum SubtitleReader {
         guard (2...3).contains(pieces.count) else { return nil }
         var total: TimeInterval = 0
         for piece in pieces {
-            guard let value = Double(piece) else { return nil }
+            guard let value = Double(piece), value >= 0 else { return nil }
             total = total * 60 + value
         }
-        return total
+        // Nothing runs for a year; "1e300" is a number too.
+        return total < 31_536_000 ? total : nil
     }
 
     static func stripTags(_ text: String) -> String {
@@ -81,7 +82,7 @@ public enum SubtitleReader {
 
     /// 1:02:03.500 or 02:03.500, as shown in the preview.
     public static func format(_ time: TimeInterval) -> String {
-        let millis = Int((time * 1000).rounded())
+        let millis = Int((min(max(time, 0), 1e12) * 1000).rounded())
         let h = millis / 3_600_000, m = (millis / 60_000) % 60, s = (millis / 1000) % 60, ms = millis % 1000
         return h > 0 ? String(format: "%d:%02d:%02d.%03d", h, m, s, ms) : String(format: "%02d:%02d.%03d", m, s, ms)
     }

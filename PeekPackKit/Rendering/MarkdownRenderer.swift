@@ -28,11 +28,15 @@ public struct MarkdownRenderer {
         let out = NSMutableAttributedString()
         var body = source
         // YAML front matter is shown as a code block.
-        if source.hasPrefix("---\n") || source.hasPrefix("---\r\n"),
-           let end = source.range(of: "\n---", range: source.index(source.startIndex, offsetBy: 3)..<source.endIndex) {
-            let yaml = String(source[source.index(source.startIndex, offsetBy: 4)..<end.lowerBound])
-            appendCodeBlock(yaml, language: "yaml", into: out, state: &state)
-            body = String(source[end.upperBound...]).drop(while: { $0 != "\n" }).dropFirst().description
+        if source.hasPrefix("---\n") || source.hasPrefix("---\r\n") {
+            // The closing line can follow the opening one at once, so the search starts at its line break.
+            let start = source.index(source.startIndex, offsetBy: 3)
+            let lineBreak = source.hasPrefix("---\n") ? "\n" : "\r\n"
+            if let end = source.range(of: lineBreak + "---", range: start..<source.endIndex) {
+                let yaml = String(source[start..<end.lowerBound].dropFirst())
+                if !yaml.isEmpty { appendCodeBlock(yaml, language: "yaml", into: out, state: &state) }
+                body = String(source[end.upperBound...].drop(while: { !$0.isNewline }).dropFirst())
+            }
         }
         let document = Document(parsing: body, options: [])
         for child in document.children { appendBlock(child, into: out, state: &state) }
@@ -59,7 +63,12 @@ public struct MarkdownRenderer {
         var remoteImages = 0
         var missingImages = 0
         var blocks: [NSTextBlock] = []
+        /// Pictures already read, so one used many times is read once.
+        var pictures: [URL: NSImage?] = [:]
     }
+
+    /// Different pictures read for one document.
+    static let maxPictures = 200
 
     // MARK: Paragraph styles
 
@@ -344,9 +353,7 @@ public struct MarkdownRenderer {
         let path = source.removingPercentEncoding ?? source
         let url: URL? = path.hasPrefix("/") ? URL(fileURLWithPath: path) : baseURL.map { URL(fileURLWithPath: path, relativeTo: $0).standardizedFileURL }
         let allowed = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tif", "tiff", "bmp", "svg", "pdf", "icns"]
-        guard let url, allowed.contains(url.pathExtension.lowercased()),
-              let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= Self.maxImageBytes,
-              let picture = NSImage(contentsOf: url), picture.size.width > 0 else {
+        guard let url, allowed.contains(url.pathExtension.lowercased()), let picture = picture(at: url, state: &state) else {
             state.missingImages += 1
             out.append(NSAttributedString(string: "[Image “\(alt)” can’t be shown here]", attributes: attributes(note, paragraph: p)))
             return
@@ -360,6 +367,14 @@ public struct MarkdownRenderer {
         a.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: a.length))
         a.addAttribute(.toolTip, value: alt, range: NSRange(location: 0, length: a.length))
         out.append(a)
+    }
+
+    func picture(at url: URL, state: inout State) -> NSImage? {
+        if let known = state.pictures[url] { return known }
+        guard state.pictures.count < Self.maxPictures else { return nil }
+        let picture = PreviewImage.load(url, maxBytes: Self.maxImageBytes)
+        state.pictures[url] = .some(picture)
+        return picture
     }
 
     /// A square check box drawn in the theme's ink, ticked in its accent.

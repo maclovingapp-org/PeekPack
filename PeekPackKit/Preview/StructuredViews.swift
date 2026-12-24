@@ -392,7 +392,7 @@ final class ArchiveController: NSObject, NSOutlineViewDataSource, NSOutlineViewD
             field.font = style.codeFont()
             field.alignment = .right
             field.textColor = node.isDirectory ? style.theme.muted : style.theme.ink
-            field.stringValue = node.isDirectory && node.children.isEmpty ? "" : ByteCount.string(node.size)
+            field.stringValue = (node.isDirectory ? node.children.isEmpty : node.entry?.size == nil) ? "" : ByteCount.string(node.size)
             return cell
         default:
             let cell = TableStyling.paddedCell(column.identifier, in: outlineView)

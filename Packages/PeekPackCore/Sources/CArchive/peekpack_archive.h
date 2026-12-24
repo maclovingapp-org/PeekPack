@@ -20,11 +20,27 @@ struct archive_entry;
 #define PEEK_ARCHIVE_FATAL (-30)
 
 struct archive *archive_read_new(void);
-int archive_read_support_filter_all(struct archive *);
+// The filters built into the system's libarchive. Not archive_read_support_filter_all: it adds
+// filters (lz4, zstd, lzop, lrzip, grzip) that start a command-line program of that name.
+int archive_read_support_filter_bzip2(struct archive *);
+int archive_read_support_filter_compress(struct archive *);
+int archive_read_support_filter_gzip(struct archive *);
+int archive_read_support_filter_lzip(struct archive *);
+int archive_read_support_filter_lzma(struct archive *);
+int archive_read_support_filter_rpm(struct archive *);
+int archive_read_support_filter_uu(struct archive *);
+int archive_read_support_filter_xz(struct archive *);
 int archive_read_support_format_all(struct archive *);
 int archive_read_support_format_raw(struct archive *);
 int archive_read_support_format_empty(struct archive *);
-int archive_read_open_filename(struct archive *, const char *filename, size_t block_size);
+typedef ssize_t peek_archive_read_callback(struct archive *, void *client_data, const void **buffer);
+typedef int64_t peek_archive_skip_callback(struct archive *, void *client_data, int64_t request);
+typedef int64_t peek_archive_seek_callback(struct archive *, void *client_data, int64_t offset, int whence);
+int archive_read_set_read_callback(struct archive *, peek_archive_read_callback *);
+int archive_read_set_skip_callback(struct archive *, peek_archive_skip_callback *);
+int archive_read_set_seek_callback(struct archive *, peek_archive_seek_callback *);
+int archive_read_set_callback_data(struct archive *, void *client_data);
+int archive_read_open1(struct archive *);
 int archive_read_next_header(struct archive *, struct archive_entry **);
 int archive_read_data_skip(struct archive *);
 ssize_t archive_read_data(struct archive *, void *buffer, size_t size);

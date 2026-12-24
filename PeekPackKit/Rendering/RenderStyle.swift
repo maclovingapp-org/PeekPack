@@ -36,6 +36,10 @@ public struct RenderStyle: Sendable {
 }
 
 public enum CodeRenderer {
+    /// A line is coloured up to here. Minified files are one line of a million small runs, which takes
+    /// TextKit many seconds to lay out; plain text of that length takes a fraction of one.
+    static let colouredLineLength = 20_000
+
     /// Source text with its tokens coloured.
     public static func attributed(_ text: String, tokens: [Token], style: RenderStyle) -> NSAttributedString {
         let theme = style.theme
@@ -56,7 +60,15 @@ public enum CodeRenderer {
             if s != .regular { fonts[kind] = style.codeFont(s) }
         }
         result.beginEditing()
+        let string = text as NSString
+        var lineEnd = 0, colourEnd = 0
         for token in tokens where token.location + token.length <= length {
+            if token.location >= lineEnd {
+                var start = 0
+                string.getLineStart(&start, end: &lineEnd, contentsEnd: nil, for: NSRange(location: token.location, length: 0))
+                colourEnd = start + colouredLineLength
+            }
+            guard token.location < colourEnd else { continue }
             let range = token.range
             if let colour = colours[token.kind] { result.addAttribute(.foregroundColor, value: colour, range: range) }
             if let font = fonts[token.kind] { result.addAttribute(.font, value: font, range: range) }

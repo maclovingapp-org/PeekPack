@@ -15,15 +15,20 @@ public enum JSONReader {
     public static func parseLines(_ text: String) throws -> DataNode {
         var items: [DataNode] = []
         var lineNumber = 0
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        // Not `separator: "\n"`: a Windows line break is one Character of its own.
+        var nodes = 0
+        for line in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
             lineNumber += 1
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { continue }
             var parser = Parser(bytes: Array(trimmed.utf8))
+            parser.nodes = nodes
             do {
                 let node = try parser.value(key: "\(items.count)", depth: 0)
                 items.append(node)
+                nodes = parser.nodes
             } catch let failure as ParseFailure {
+                if failure.isLimit { throw failure }
                 throw ParseFailure(message: failure.message, line: lineNumber, column: failure.column)
             }
         }
@@ -33,6 +38,7 @@ public enum JSONReader {
     struct Parser {
         let bytes: [UInt8]
         var i = 0
+        var nodes = 0
 
         init(bytes: [UInt8]) {
             // Skip a UTF-8 BOM.
@@ -65,7 +71,9 @@ public enum JSONReader {
         }
 
         mutating func value(key: String?, depth: Int) throws -> DataNode {
-            guard depth < 160 else { throw failure("Nested more than 160 levels deep") }
+            guard depth < ReadingLimits.maxDepth else { throw failure("Nested more than 160 levels deep") }
+            nodes += 1
+            if nodes > ReadingLimits.maxNodes { throw ReadingLimits.tooManyValues }
             skipSpace()
             guard i < bytes.count else { throw failure("Expected a value but the file ended") }
             switch bytes[i] {
@@ -193,12 +201,20 @@ public enum JSONReader {
 public enum JSONWriter {
     public static func format(_ node: DataNode, indent: String = "  ") -> String {
         var out = ""
-        out.reserveCapacity(node.nodeCount * 16)
-        write(node, into: &out, level: 0, indent: indent)
+        write(node, into: &out, level: 0, indent: indent, limit: .max)
         return out
     }
 
-    private static func write(_ node: DataNode, into out: inout String, level: Int, indent: String) {
+    /// The same, or nil if the result would pass `limit` bytes: indenting a small, deeply nested
+    /// file can make it a hundred times longer.
+    public static func format(_ node: DataNode, limit: Int) -> String? {
+        var out = ""
+        write(node, into: &out, level: 0, indent: "  ", limit: limit)
+        return out.utf8.count > limit ? nil : out
+    }
+
+    private static func write(_ node: DataNode, into out: inout String, level: Int, indent: String, limit: Int) {
+        guard out.utf8.count <= limit else { return }
         switch node.kind {
         case .object, .element:
             if node.children.isEmpty { out += "{}"; return }
@@ -207,7 +223,7 @@ public enum JSONWriter {
                 out += String(repeating: indent, count: level + 1)
                 out += quote(child.key ?? "")
                 out += ": "
-                write(child, into: &out, level: level + 1, indent: indent)
+                write(child, into: &out, level: level + 1, indent: indent, limit: limit)
                 out += k == node.children.count - 1 ? "\n" : ",\n"
             }
             out += String(repeating: indent, count: level) + "}"
@@ -216,7 +232,7 @@ public enum JSONWriter {
             out += "[\n"
             for (k, child) in node.children.enumerated() {
                 out += String(repeating: indent, count: level + 1)
-                write(child, into: &out, level: level + 1, indent: indent)
+                write(child, into: &out, level: level + 1, indent: indent, limit: limit)
                 out += k == node.children.count - 1 ? "\n" : ",\n"
             }
             out += String(repeating: indent, count: level) + "]"
